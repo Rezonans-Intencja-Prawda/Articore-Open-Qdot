@@ -1,0 +1,8 @@
+# Exact test dependency versions resolved for the CPython 3.12.14 baseline.
+# Use as constraints: python -m pip install -e '.[dev]' -c requirements-dev.lock
+pytest==8.4.2
+iniconfig==2.3.0
+packaging==26.3
+pluggy==1.6.0
+Pygments==2.21.0
+colorama==0.4.6 ; sys_platform == "win32"
