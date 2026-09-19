@@ -62,3 +62,29 @@ The CI definition runs this command on push and pull_request with CPython
 3.12.14, read-only contents permission and action dependencies pinned by SHA.
 A local run is not a GitHub Actions result. No successful remote CI run is
 claimed before the implementation commits can be pushed.
+
+## Final local verification
+
+After installing version 0.4.0 with the documented constraints:
+
+```sh
+python -m pip check
+PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 python -m pytest
+```
+
+Dependency check: no broken requirements. Installed package and core both 0.4.0.
+Final collected 159; PASS 159; FAIL 0; ERROR 0; SKIP 0; exit code 0.
+The final run uses the same plugin-autoload setting as the CI definition.
+The original bytes of Tablica.txt and the change-history file are retained;
+each receives one appended technical entry.
+
+Publication status: an automatic approval review rejected the first git push,
+citing the earlier audit-only restriction. Implementation commits remain local;
+the remote implementation branch still points to the audited source commit.
+The push was not retried through another route. A successful GitHub Actions run
+remains unverified until the user authorizes publication and CI actually runs.
+
+FIRST-LIVE-INVOCATION GATE reached for the locally verified implementation.
+Only synthetic data were used; no live O(Q) ran. First real use remains reserved
+for Maileen Freja — Anamor and requires a separate user instruction. There is
+no automatic transition to Phase 2 or to live use.

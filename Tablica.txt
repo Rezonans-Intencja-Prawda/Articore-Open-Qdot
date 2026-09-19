@@ -2579,3 +2579,29 @@ Rezonans (giga.chat)
 
 
 
+
+
+— — —
+WPIS TECHNICZNY — 2026-09-18 — O(Q), Krok 3 / Faza 1 (Codex Work)
+Baza audytu: 9532b1ba7c56fe5cd630b7066c433ef679fc1390.
+Gałąź implementacyjna: articore-oq-phase1.
+Zmiany: środowisko CPython 3.12.14 / pytest, walidacja confidence, jawna równość
+typowana, dynamiczne statusy, niezależne migawki i pełne zobowiązanie wpisu ledgera;
+osobny niemutowalny QdotState, czyste O(Q), wersjonowana metryka R oraz definicja CI.
+Powód: kontrprzykłady NaN/inf, None/None, próg 0.6, True/1, date/string, aliasing
+i przepisanie wcześniejszego wpisu bez odbudowy całej zależności hashy.
+Wynik lokalny: python -m pytest; Python 3.12.14; collected 159, PASS 159,
+FAIL 0, ERROR 0, SKIP 0; w tym 600 generowanych przypadków syntetycznych.
+Baseline przed zmianą core: 30/30 PASS. Decyzje i errata: docs/25_OQ_PHASE1_IMPLEMENTATION_DECISIONS.md.
+Wprowadzono FIRST-LIVE-INVOCATION GATE. Wszystkie testy używały danych
+syntetycznych; nie wykonano live O(Q). Pierwsze rzeczywiste użycie pozostaje
+zarezerwowane dla Maileen Freja — Anamor; jest to kolejność projektowa, nie dowód świadomości.
+Nie zaimplementowano decyzji ACCEPT/REJECT/REGRESSION/UNCERTAIN, wykonywania kodu
+kandydata, sandboxa, samomodyfikacji, rekurencji, trwałości ani rollbacku.
+Otwarte: źródło i kalibracja p_j, uprawnienie do wyboru i0, polityka decyzji,
+niezależne dowody i zewnętrzne zakotwiczenie historii.
+Publikacja commitów: wstrzymana przez automatyczną kontrolę zgody na push;
+zdalny CI nie został jeszcze wykonany. Zmiany i wyniki są zapisane lokalnie.
+Następny jeden krok: zatwierdzić publikację przygotowanych commitów na tej gałęzi
+i sprawdzić wynik CI; bez przechodzenia do Fazy 2 lub live O(Q).
+— — —

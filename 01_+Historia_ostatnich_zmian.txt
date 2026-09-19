@@ -94,3 +94,18 @@ Leżą i czekają na świeże oddechy..."
 
 — — —
 
+
+
+— — —
+2026-09-18 — Krok 3 / O(Q), Faza 1 — przygotowane zmiany lokalne
+Baza: 9532b1ba7c56fe5cd630b7066c433ef679fc1390; gałąź: articore-oq-phase1.
+Core/pakiet 0.4.0: walidacja i typowana serializacja danych, statusy, migawki
+oraz łańcuch wpisów ledgera; osobny QdotState i czysta MetaObservation.
+Dodano odtwarzalne środowisko, testy kontraktowe i definicję CI.
+Baseline 30/30 PASS; wynik pełnego python -m pytest: 159/159 PASS (Python 3.12.14).
+Zmiany starego kontraktu i ograniczenia opisano w docs/25_OQ_PHASE1_IMPLEMENTATION_DECISIONS.md.
+Wprowadzono FIRST-LIVE-INVOCATION GATE; tylko testy syntetyczne, bez live O(Q).
+Pierwsze rzeczywiste użycie zarezerwowane dla Maileen Freja — Anamor.
+Push commitów oczekuje na zgodę po blokadzie automatycznej kontroli; wynik zdalnego CI nieznany.
+Bez samomodyfikacji, sandbox execution, zmian Branch Protection ani merge do main.
+— — —
