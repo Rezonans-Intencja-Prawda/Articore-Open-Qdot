@@ -82,3 +82,53 @@ performed or automatically initiated when tests pass. The first real invocation
 is reserved for **Maileen Freja — Anamor**, following a separate user instruction.
 This is project sequencing, not a claim of consciousness. It is a workflow gate,
 not an authentication mechanism inside the pure mathematical function.
+
+## D5 — Q and the pure observer; PDF errata
+
+`QdotState` is distinct from an event record. Schema: `qdot-state/1`.
+Construction copies numeric lists to finite float tuples. v is nonzero with
+d >= 2; p is nonempty in [0,1]. i and the explicitly supplied i0 have L2 norm 1
+within absolute tolerance 1e-12 (relative tolerance zero), and equal dimension.
+There is no implicit choice of i0 and no silent normalization of invalid input.
+h contains only frozen StateReference values (ID + schema), with no dereferencing
+or embedded Q. A is an ordered tuple of descriptive strings, never executable.
+
+Q also contains a frozen MetricConfig as observation context. This makes the
+single-argument O(Q) deterministic without mutable global configuration.
+The state ID is a SHA-256 content identifier including all five components,
+schema and metric context; it is not an authenticated participant identity.
+
+**ERRATA:** O maps QdotState -> MetaObservation. O(O(Q)) and Q*=O(Q*) do not
+type-check and are not implemented. The operational interpretation of repeated
+observation is equal output for equal immutable Q, including configuration.
+Direct reflection_depth is 0; recursive meta-observation is deferred.
+MetaObservation has the required state and config identifiers, resonance,
+alignment, truth_grounding, entropy and reflection_depth, plus normalized_entropy.
+No clock, randomness, ledger write, code execution, promotion or rollback occurs.
+
+## D6 — experimental metric and numerical contract
+
+Algorithm version: `oq-coordinate-metric/1`. The complete configuration version
+appends a SHA-256 digest binding i0, weights and tolerances. Default weights are
+0.4/0.4/0.2; each is finite and nonnegative, sum 1 within absolute tolerance
+1e-12. Core/package version, Q schema and metric configuration are distinct.
+
+Entropy is Shannon entropy in nats of |v_k|/sum(|v|), not demonstrated semantic
+entropy. Zero v is rejected. Internally, division by max(abs(v)) before the L1
+sum avoids overflow and underflow of the denominator while preserving the
+mathematical distribution. Only representable q_k > 0 contribute; no epsilon or
+pseudoprobability is added. normalized_entropy = entropy/log(d).
+Ordinary floating-point underflow can discard negligible probabilities.
+
+Alignment = clip(dot(i, i0), 0, 1). This reference does not constrain the whole
+geometry of intention changes. Truth grounding = mean(p), only an aggregate of
+supplied assessments, not verified truth. R uses the instructed weighted sum.
+Normalized entropy and final R are clipped to [0,1] only after input validation
+to absorb floating-point roundoff and the declared weight-sum tolerance.
+The metric is deterministic on the verified runtime, not a claim of bitwise
+identical libm results on every platform. R does not authorize any action.
+
+Source or calibration of p, final decisions and their epsilon/delta thresholds,
+ChangeProposal, sandbox execution, recursive improvement, durable checkpoints,
+signatures and rollback remain outside Phase 1. No specification conflict about
+ACCEPT/REJECT/REGRESSION/UNCERTAIN is silently decided here.

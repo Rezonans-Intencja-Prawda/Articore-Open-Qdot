@@ -39,3 +39,11 @@ Three baseline tests were updated for explicitly superseded contracts; the
 reasons are recorded in implementation decision D3. All other original tests
 remain active. New tests cover the audit regressions, exact threshold boundaries,
 typed serialization, detached data and partial history-rewriting attacks.
+
+## Immutable Q and pure observation — 2026-09-18
+
+Same interpreter and command: `python -m pytest`.
+Collected 138; PASS 138; FAIL 0; ERROR 0; SKIP 0; exit code 0.
+New synthetic tests cover Q validation, deep immutability, input aliases,
+determinism, configuration identity, analytical metric cases and extreme finite
+vector scales. No live state was constructed or observed.

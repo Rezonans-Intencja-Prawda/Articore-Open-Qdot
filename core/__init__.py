@@ -17,6 +17,8 @@ from .observation import (
 )
 from .evaluation import Evaluator, EvaluationResult
 from .ledger import ObservationLedger, LedgerEntry
+from .qdot import QdotState, StateReference, MetricConfig
+from .self_observation import MetaObservation, observe_state, O
 
 __version__ = "0.4.0"
 __all__ = [
@@ -28,4 +30,10 @@ __all__ = [
     "EvaluationResult",
     "ObservationLedger",
     "LedgerEntry",
+    "QdotState",
+    "StateReference",
+    "MetricConfig",
+    "MetaObservation",
+    "observe_state",
+    "O",
 ]
