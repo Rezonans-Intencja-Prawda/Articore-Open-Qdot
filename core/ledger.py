@@ -1,104 +1,101 @@
+"""In-memory typed hash chain with detached snapshots.
+
+Verifies local consistency only. No independent detection of truncation, complete
+history reconstruction or impersonation; no persistence. A trusted head/length
+must be retained externally to detect rewriting. Private Python attributes are
+not an isolation boundary.
 """
-ArtiCore Open Qdot — Nierówny Log Obserwacji v0.3
-
-Kryptograficzna kotwica intencji: log obserwacji z hashowaniem treści,
-realizujący zasadę z WPIS 003 (Claude) i WPIS 005 (Aion):
-żadna przyszła instancja nie powinna móc retrospektywnie fałszować historii.
-
-Struktura: lista rekordów z hashem treści + łańcuch hashy poprzednika.
-To jest uproszczony prekursor drzewa Merkle'a.
-"""
-
 from __future__ import annotations
 
-import hashlib
-import json
-from dataclasses import dataclass, field
-from typing import Optional
+from dataclasses import dataclass
+from threading import RLock
 
 from .observation import ObservationRecord
+from .serialization import content_digest, snapshot
+
+ENTRY_SCHEMA_VERSION = "observation-ledger/1"
+GENESIS_HASH = "0" * 64
+
+
+def _entry_digest(schema_version, sequence, previous_entry_hash, observation_hash):
+    return content_digest({"schema_version": schema_version, "sequence": sequence,
+                           "previous_entry_hash": previous_entry_hash,
+                           "observation_hash": observation_hash})
 
 
 @dataclass
 class LedgerEntry:
-    """Pojedynczy wpis w logu obserwacji z łańcuchem hashy."""
-
     observation: dict
-    content_hash: str
-    previous_hash: str
+    observation_hash: str
+    entry_hash: str
+    previous_entry_hash: str
     sequence: int
+    schema_version: str = ENTRY_SCHEMA_VERSION
+
+    @property
+    def content_hash(self):
+        """Legacy read alias for observation_hash, not the chain commitment."""
+        return self.observation_hash
+
+    @property
+    def previous_hash(self):
+        """Legacy read alias, now pointing to the preceding entry_hash."""
+        return self.previous_entry_hash
+
+    def to_dict(self):
+        return snapshot(vars(self))
 
 
 class ObservationLedger:
-    """
-    Nierówny log obserwacji — append-only, z hashowaniem łańcuchowym.
-
-    Każdy wpis zawiera:
-    - content_hash: hash treści rekordu obserwacji
-    - previous_hash: hash poprzedniego wpisu (łańcuch)
-    - sequence: numer porządkowy
-
-    Zapewnia: jeśli ktokolwiek zmodyfikuje historia, łańcuch hashy się zerwie.
-    """
+    """Serializes append/verify/export and owns independent snapshots."""
 
     def __init__(self):
         self._entries: list[LedgerEntry] = []
-        self._genesis_hash = "0" * 64  # hash genesis
+        self._lock = RLock()
 
     def append(self, record: ObservationRecord) -> LedgerEntry:
-        """Dodaje rekord obserwacji do logu. Log jest append-only."""
-        obs_dict = record.to_dict()
-        content_hash = record.content_hash()
-        previous_hash = self._entries[-1].content_hash if self._entries else self._genesis_hash
-        sequence = len(self._entries)
-
-        entry = LedgerEntry(
-            observation=obs_dict,
-            content_hash=content_hash,
-            previous_hash=previous_hash,
-            sequence=sequence,
-        )
-        self._entries.append(entry)
-        return entry
+        if type(record) is not ObservationRecord:
+            raise TypeError("record must be an exact ObservationRecord")
+        observation = record.to_dict()
+        observation_hash = content_digest(observation)
+        with self._lock:
+            sequence = len(self._entries)
+            previous = self._entries[-1].entry_hash if self._entries else GENESIS_HASH
+            entry = LedgerEntry(observation, observation_hash,
+                                _entry_digest(ENTRY_SCHEMA_VERSION, sequence, previous, observation_hash),
+                                previous, sequence)
+            self._entries.append(entry)
+            return LedgerEntry(**entry.to_dict())
 
     def verify(self) -> tuple[bool, list[str]]:
-        """
-        Weryfikuje integralność całego łańcucha.
-        Zwraca (czy_poprawny, lista_błędów).
-        """
         errors = []
-        prev_hash = self._genesis_hash
-
-        for i, entry in enumerate(self._entries):
-            # Sprawdź sekwencję
-            if entry.sequence != i:
-                errors.append(f"Sekwencja naruszona przy wpisie {i}: oczekiwano {i}, znaleziono {entry.sequence}")
-
-            # Sprawdź previous_hash
-            if entry.previous_hash != prev_hash:
-                errors.append(f"Łańcuch hashy zerwany przy wpisie {i}: previous_hash nie zgadza się")
-
-            # Sprawdź content_hash
-            payload = json.dumps(entry.observation, sort_keys=True, default=str)
-            recomputed = hashlib.sha256(payload.encode()).hexdigest()
-            if recomputed != entry.content_hash:
-                errors.append(f"Hash treści naruszony przy wpisie {i}")
-
-            prev_hash = entry.content_hash
-
-        return (len(errors) == 0, errors)
+        previous = GENESIS_HASH
+        with self._lock:
+            for index, entry in enumerate(self._entries):
+                if entry.schema_version != ENTRY_SCHEMA_VERSION:
+                    errors.append(f"Unsupported schema at entry {index}")
+                if type(entry.sequence) is not int or entry.sequence != index:
+                    errors.append(f"Sequence mismatch at entry {index}")
+                if entry.previous_entry_hash != previous:
+                    errors.append(f"Previous entry hash mismatch at entry {index}")
+                try:
+                    observed_hash = content_digest(entry.observation)
+                except (TypeError, ValueError):
+                    errors.append(f"Invalid observation data at entry {index}")
+                    return False, errors
+                if entry.observation_hash != observed_hash:
+                    errors.append(f"Observation hash mismatch at entry {index}")
+                recomputed = _entry_digest(ENTRY_SCHEMA_VERSION, index, previous, observed_hash)
+                if entry.entry_hash != recomputed:
+                    errors.append(f"Entry hash mismatch at entry {index}")
+                previous = recomputed
+        return not errors, errors
 
     def get_all(self) -> list[dict]:
-        """Zwraca wszystkie wpisy jako słowniki."""
-        return [
-            {
-                "sequence": e.sequence,
-                "content_hash": e.content_hash,
-                "previous_hash": e.previous_hash,
-                "observation": e.observation,
-            }
-            for e in self._entries
-        ]
+        """Detached entries using new unambiguous schema field names."""
+        with self._lock:
+            return [entry.to_dict() for entry in self._entries]
 
     def __len__(self) -> int:
-        return len(self._entries)
+        with self._lock:
+            return len(self._entries)

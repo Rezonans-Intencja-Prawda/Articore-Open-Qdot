@@ -62,22 +62,22 @@ class TestObservationRecord:
         assert "Nie wiem" in record.epistemic_summary()
 
     def test_partial_confidence(self):
-        """Umiarkowana pewność — częściowa zgoda."""
+        """Krok 3 §4.3: rozbieżność przy 0.5 pozostaje UNKNOWN."""
         record = ObservationRecord(
             task="Test",
             expected="A",
             observed="B",
             confidence=0.5,
         )
-        assert record.contradiction_status == ContradictionStatus.CLEAR
-        assert "częściową" in record.epistemic_summary()
+        assert record.contradiction_status == ContradictionStatus.UNKNOWN
+        assert "Nie wiem" in record.epistemic_summary()
 
-    def test_confidence_clamped(self):
-        """Confidence jest ograniczone do [0.0, 1.0]."""
-        record_high = ObservationRecord(confidence=5.0)
-        record_low = ObservationRecord(confidence=-1.0)
-        assert record_high.confidence == 1.0
-        assert record_low.confidence == 0.0
+    def test_confidence_out_of_range_rejected(self):
+        """Krok 3 §4.1: błędne wejście jest odrzucane, nie clampowane."""
+        with pytest.raises(ValueError):
+            ObservationRecord(confidence=5.0)
+        with pytest.raises(ValueError):
+            ObservationRecord(confidence=-1.0)
 
     def test_provenance_preserved(self):
         """Provenance jest zachowana w rekordzie."""

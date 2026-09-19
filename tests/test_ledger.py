@@ -1,10 +1,8 @@
 """
 Testy modułu ObservationLedger.
 
-Realizują zasadę z WPIS 003 i WPIS 005:
-- Kryptograficzna kotwica intencji
-- Żadna instancja nie powinna móc retrospektywnie fałszować historii
-- Łańcuch hashy zapewnia integralność logu
+Sprawdzają lokalną spójność logu. Nie dowodzą odporności na pełne przepisanie
+historii, jej skrócenie ani utratę danych procesu.
 """
 
 import pytest
@@ -51,8 +49,9 @@ class TestObservationLedger:
         entries = ledger.get_all()
         assert len(entries) == 3
         # Każdy wpis poprzedzony hashem poprzedniego
-        assert entries[1]["previous_hash"] == entries[0]["content_hash"]
-        assert entries[2]["previous_hash"] == entries[1]["content_hash"]
+        # Krok 3 §5: zobowiązanie do wpisu, nie tylko treści obserwacji.
+        assert entries[1]["previous_entry_hash"] == entries[0]["entry_hash"]
+        assert entries[2]["previous_entry_hash"] == entries[1]["entry_hash"]
 
     def test_verify_intact_chain(self):
         """Weryfikacja nienaruszonego łańcucha przechodzi."""

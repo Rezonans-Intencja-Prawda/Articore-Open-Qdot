@@ -30,3 +30,12 @@ The inputs are synthetic; no live Qdot state was created or observed.
 
 The supported interpreter range for this phase is deliberately CPython 3.12.
 Other Python versions and Windows are not claimed as verified by this baseline.
+
+## Hardened event core and ledger — 2026-09-18
+
+Same interpreter and command: `python -m pytest`.
+Collected 85; PASS 85; FAIL 0; ERROR 0; SKIP 0; exit code 0.
+Three baseline tests were updated for explicitly superseded contracts; the
+reasons are recorded in implementation decision D3. All other original tests
+remain active. New tests cover the audit regressions, exact threshold boundaries,
+typed serialization, detached data and partial history-rewriting attacks.

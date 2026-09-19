@@ -1,30 +1,24 @@
+"""Validated event observations with dynamically derived status.
+
+An ObservationRecord is not a QdotState. Caller-supplied confidence and provenance
+are not calibrated or authenticated here. Records remain editable; their exports
+are detached snapshots. Concurrent caller mutation of a record is unsupported.
 """
-ArtiCore Open Qdot — Warstwa Rdzeniowa v0.3
-
-Moduł obserwacji: rejestracja działania systemu z pełną provenance,
-świadomym modelowaniem niepewności i wykrywaniem sprzeczności.
-
-Zasady (z Tablica.txt, WPIS 001–002):
-- Każdy stan jest wersjonowany.
-- Brak pewności jest jawnym stanem systemu.
-- "Nie wiem" jest poprawnym stanem i jest lepsze niż fałszywa pewność.
-- Self-improvement ≠ self-preservation.
-"""
-
 from __future__ import annotations
 
 import datetime
-import hashlib
-import json
+import math
 import uuid
-from dataclasses import dataclass, field, asdict
+from dataclasses import dataclass, field
 from enum import Enum
-from typing import Any, Optional
+from typing import Any
+
+from .serialization import content_digest, snapshot, typed_equal
+
+CONTRADICTION_CONFIDENCE_THRESHOLD = 0.6
 
 
 class ContradictionStatus(Enum):
-    """Status spójności danych w rekordzie obserwacji."""
-
     CLEAR = "brak_sprzecznosci"
     CONTRADICTORY = "wykryto_sprzecznosc"
     UNKNOWN = "niepewne_dane"
@@ -32,46 +26,77 @@ class ContradictionStatus(Enum):
 
 
 class ConfidenceLevel(Enum):
-    """Poziomy pewności na podstawie wartości confidence."""
-
-    HIGH = "wysoka"       # > 0.8
-    MEDIUM = "srednia"    # 0.3 – 0.8
-    LOW = "niska"          # < 0.3
+    HIGH = "wysoka"       # (0.8, 1]
+    MEDIUM = "srednia"    # [0.3, 0.8]
+    LOW = "niska"         # [0, 0.3)
 
 
-@dataclass
+def _confidence(value) -> float:
+    if type(value) is not int and type(value) is not float:
+        raise TypeError("confidence must be an exact int or float, not bool")
+    if not 0 <= value <= 1 or not math.isfinite(value):
+        raise ValueError("confidence must be finite and in [0, 1]")
+    return float(value)
+
+
+def _confidence_level(confidence: float) -> ConfidenceLevel:
+    if confidence > 0.8:
+        return ConfidenceLevel.HIGH
+    if confidence >= 0.3:
+        return ConfidenceLevel.MEDIUM
+    return ConfidenceLevel.LOW
+
+
+def _contradiction(expected, observed, confidence: float) -> ContradictionStatus:
+    if expected is None or observed is None or confidence < 0.15:
+        return ContradictionStatus.INSUFFICIENT
+    if confidence < 0.3:
+        return ContradictionStatus.UNKNOWN
+    if not typed_equal(expected, observed):
+        if confidence >= CONTRADICTION_CONFIDENCE_THRESHOLD:
+            return ContradictionStatus.CONTRADICTORY
+        return ContradictionStatus.UNKNOWN
+    return ContradictionStatus.CLEAR
+
+
+def _summary(data: dict) -> str:
+    status = ContradictionStatus(data["contradiction_status"])
+    if status is ContradictionStatus.INSUFFICIENT:
+        return "Nie mam wystarczających danych do rozstrzygnięcia."
+    if status is ContradictionStatus.CONTRADICTORY:
+        return "Dane są sprzeczne — oczekiwany wynik różni się od rzeczywistego przy wysokiej pewności."
+    if status is ContradictionStatus.UNKNOWN:
+        return "Nie wiem — dane lub poziom pewności nie pozwalają rozstrzygnąć."
+    return "Wiem wyłącznie, że wynik jest zgodny z oczekiwaniami w przyjętym kontrakcie porównania."
+
+
+@dataclass(frozen=True, slots=True)
 class Provenance:
-    """
-    Pochodzenie informacji — kto/co wygenerował rekord, kiedy, w jakim kontekście.
-    Realizuje zasadę: CLAIM → EVIDENCE → TEST → RESULT → CONFIDENCE.
-    """
+    """Caller-supplied metadata, with no guarantee of authenticity or evidence."""
 
-    source: str = "unknown"        # identyfikator instancji/agenta
-    source_type: str = "instance"  # instance | human | test | benchmark | external
+    source: str = "unknown"
+    source_type: str = "instance"
     timestamp: str = field(default_factory=lambda: datetime.datetime.now(datetime.timezone.utc).isoformat())
-    context_hash: Optional[str] = None  # hash kontekstu, jeśli dostępny
+    context_hash: str | None = None
+
+    def __post_init__(self):
+        if any(type(value) is not str for value in (self.source, self.source_type, self.timestamp)):
+            raise TypeError("provenance text fields must be exact strings")
+        if self.context_hash is not None and type(self.context_hash) is not str:
+            raise TypeError("context_hash must be a string or None")
 
     def to_dict(self) -> dict:
-        return asdict(self)
+        return {"source": self.source, "source_type": self.source_type,
+                "timestamp": self.timestamp, "context_hash": self.context_hash}
 
 
 @dataclass
 class ObservationRecord:
-    """
-    Minimalny rekord obserwacji własnego działania.
+    """A single event; top-level None means missing data for promotion.
 
-    Realizuje pętlę: observe → evaluate → propose → sandbox → verify → version.
-
-    Pola:
-        observation_id: unikalny identyfikator
-        task: opis zadania/kontekstu
-        expected: oczekiwany wynik
-        observed: rzeczywisty wynik
-        confidence: 0.0 – 1.0 (powiązana z jakością dowodów, nie z pewnością samego systemu)
-        provenance: pochodzenie rekordu
-        errors: lista wykrytych błędów
-        metrics: słownik metryk (np. czas, koszt, liczba iteracji)
-        state_version: wersja stanu systemu w momencie obserwacji
+    See serialization.py for the supported value domain. Derived fields are
+    read-only properties. Mutable inputs are validated again when consumed.
+    state_version is a legacy caller label, not the Qdot schema version.
     """
 
     observation_id: str = field(default_factory=lambda: str(uuid.uuid4()))
@@ -85,63 +110,44 @@ class ObservationRecord:
     state_version: str = "v0.3"
     timestamp: str = field(default_factory=lambda: datetime.datetime.now(datetime.timezone.utc).isoformat())
 
+    def __setattr__(self, name, value):
+        if name == "confidence":
+            value = _confidence(value)
+        super().__setattr__(name, value)
+
     def __post_init__(self):
-        self.confidence = max(0.0, min(1.0, self.confidence))
-        self.contradiction_status = self._compute_contradiction()
-        self.confidence_level = self._compute_confidence_level()
+        self.to_dict()
 
-    def _compute_contradiction(self) -> ContradictionStatus:
-        """Określa status sprzeczności na podstawie oczekiwań vs wyników."""
-        if self.confidence < 0.15:
-            return ContradictionStatus.INSUFFICIENT
-        if self.expected is not None and self.observed is not None:
-            if self.expected != self.observed and self.confidence > 0.6:
-                return ContradictionStatus.CONTRADICTORY
-            if self.expected != self.observed and self.confidence < 0.3:
-                return ContradictionStatus.UNKNOWN
-        if self.confidence < 0.3:
-            return ContradictionStatus.UNKNOWN
-        return ContradictionStatus.CLEAR
+    @property
+    def confidence_level(self) -> ConfidenceLevel:
+        return _confidence_level(_confidence(self.confidence))
 
-    def _compute_confidence_level(self) -> ConfidenceLevel:
-        if self.confidence > 0.8:
-            return ConfidenceLevel.HIGH
-        if self.confidence >= 0.3:
-            return ConfidenceLevel.MEDIUM
-        return ConfidenceLevel.LOW
+    @property
+    def contradiction_status(self) -> ContradictionStatus:
+        return ContradictionStatus(self.to_dict()["contradiction_status"])
 
     def to_dict(self) -> dict:
-        return {
-            "observation_id": self.observation_id,
-            "task": self.task,
-            "expected": self.expected,
-            "observed": self.observed,
-            "confidence": self.confidence,
-            "confidence_level": self.confidence_level.value,
-            "contradiction_status": self.contradiction_status.value,
-            "provenance": self.provenance.to_dict(),
-            "errors": self.errors,
-            "metrics": self.metrics,
-            "state_version": self.state_version,
-            "timestamp": self.timestamp,
-        }
+        if type(self.provenance) is not Provenance:
+            raise TypeError("provenance must be an exact Provenance")
+        if any(type(value) is not str for value in (self.observation_id, self.task, self.state_version, self.timestamp)):
+            raise TypeError("record metadata must contain exact strings")
+        if type(self.errors) is not list or any(type(error) is not str for error in self.errors):
+            raise TypeError("errors must be a list of exact strings")
+        if type(self.metrics) is not dict:
+            raise TypeError("metrics must be an exact dictionary")
+        data = snapshot({
+            "observation_id": self.observation_id, "task": self.task,
+            "expected": self.expected, "observed": self.observed,
+            "confidence": _confidence(self.confidence), "provenance": self.provenance.to_dict(),
+            "errors": self.errors, "metrics": self.metrics,
+            "state_version": self.state_version, "timestamp": self.timestamp,
+        })
+        data["confidence_level"] = _confidence_level(data["confidence"]).value
+        data["contradiction_status"] = _contradiction(data["expected"], data["observed"], data["confidence"]).value
+        return data
 
     def content_hash(self) -> str:
-        """Hash treści rekordu — fundament pod przyszłe drzewo Merkle'a."""
-        payload = json.dumps(self.to_dict(), sort_keys=True, default=str)
-        return hashlib.sha256(payload.encode()).hexdigest()
+        return content_digest(self.to_dict())
 
     def epistemic_summary(self) -> str:
-        """
-        Zwraca podsumowanie epistemiczne — realizuje zasadę:
-        system potrafi powiedzieć: "wiem" / "nie wiem" / "mam częściową pewność" / "dane są sprzeczne".
-        """
-        if self.contradiction_status == ContradictionStatus.INSUFFICIENT:
-            return "Nie mam wystarczających danych do rozstrzygnięcia."
-        if self.contradiction_status == ContradictionStatus.CONTRADICTORY:
-            return "Dane są sprzeczne — oczekiwany wynik różni się od rzeczywistego przy wysokiej pewności."
-        if self.contradiction_status == ContradictionStatus.UNKNOWN:
-            return "Nie wiem — poziom pewności jest zbyt niski, by rozstrzygnąć."
-        if self.expected == self.observed:
-            return "Wiem — wynik zgodny z oczekiwaniami."
-        return "Mam częściową pewność — wynik różni się od oczekiwań, ale pewność jest umiarkowana."
+        return _summary(self.to_dict())

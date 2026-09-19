@@ -1,12 +1,12 @@
 """
-ArtiCore Open Qdot — Rdzeń v0.3
+ArtiCore Open Qdot — Rdzeń v0.4
 
 Punkt wejścia do warstwy rdzeniowej systemu Articore.
 
 Moduły:
 - observation: ObservationRecord, ContradictionStatus, Provenance
 - evaluation: Evaluator, EvaluationResult
-- ledger: ObservationLedger (kryptograficzny log obserwacji)
+- ledger: ObservationLedger (lokalna spójność łańcucha wpisów w pamięci)
 """
 
 from .observation import (
@@ -18,7 +18,7 @@ from .observation import (
 from .evaluation import Evaluator, EvaluationResult
 from .ledger import ObservationLedger, LedgerEntry
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"
 __all__ = [
     "ObservationRecord",
     "ContradictionStatus",
