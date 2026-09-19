@@ -41,7 +41,7 @@ def observe_state(state: QdotState) -> MetaObservation:
     dot = math.fsum(value * reference for value, reference
                     in zip(state.intention_vector, config.reference_intention))
     alignment = min(1.0, max(0.0, dot))
-    truth_grounding = math.fsum(value / len(state.truth_vector) for value in state.truth_vector)
+    truth_grounding = math.fsum(state.truth_vector) / len(state.truth_vector)
     resonance = math.fsum((config.alpha * alignment, config.beta * truth_grounding,
                            config.gamma * (1.0 - normalized_entropy)))
     # Validated weights may differ from a unit sum by at most 1e-12.

@@ -47,3 +47,18 @@ Collected 138; PASS 138; FAIL 0; ERROR 0; SKIP 0; exit code 0.
 New synthetic tests cover Q validation, deep immutability, input aliases,
 determinism, configuration identity, analytical metric cases and extreme finite
 vector scales. No live state was constructed or observed.
+
+## Invariants, adversarial coverage and CI definition — 2026-09-18
+
+Same interpreter and command: `python -m pytest`.
+Collected 159; PASS 159; FAIL 0; ERROR 0; SKIP 0; exit code 0.
+The suite contains 600 generated Q cases across six seeded property tests,
+in addition to analytical, boundary and regression cases. Generation uses the
+standard library; no property-testing framework or formal proof is claimed.
+Tests additionally verify concurrent ledger append, full-rewrite limitations,
+forbidden side effects, large integer encoding and subnormal truth means.
+
+The CI definition runs this command on push and pull_request with CPython
+3.12.14, read-only contents permission and action dependencies pinned by SHA.
+A local run is not a GitHub Actions result. No successful remote CI run is
+claimed before the implementation commits can be pushed.

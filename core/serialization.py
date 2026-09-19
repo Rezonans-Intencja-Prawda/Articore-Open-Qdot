@@ -24,7 +24,7 @@ def _encode(value, active: set[int], depth: int):
     if kind is bool:
         return ["bool", value]
     if kind is int:
-        return ["int", str(value)]
+        return ["int", hex(value)]
     if kind is float:
         if not math.isfinite(value):
             raise ValueError("numeric values must be finite")
@@ -58,7 +58,7 @@ def _decode(encoded):
     if tag in ("bool", "str"):
         return value
     if tag == "int":
-        return int(value)
+        return int(value, 16)
     if tag == "float":
         return float.fromhex(value)
     if tag == "date":

@@ -21,7 +21,8 @@ beyond 64 are rejected. This intentionally excludes NumPy arrays. Equality uses
 typed canonical bytes: bool/int/float, list/tuple, date/string and signed float
 zero are distinct. Dict order does not matter; sequence order does. No user
 `__eq__`, `__str__`, iterator or copying hook is called. Encoding version:
-`articore-value/1`; floats use their exact hexadecimal representation.
+`articore-value/1`; floats use their exact hexadecimal representation; integers
+use hexadecimal text to avoid interpreter-dependent decimal digit limits.
 
 | Complete data | Confidence | Status |
 |---|---|---|
